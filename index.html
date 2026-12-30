@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Clock</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #000000;
+      color: #ffffff;
+      font-family: -apple-system, Helvetica, Arial, sans-serif;
+      text-align: center;
+      height: 100%;
+    }
+    .container {
+      padding-top: 18%;
+    }
+    #time {
+      font-size: 160px;
+      font-weight: 600;
+      letter-spacing: -2px;
+      line-height: 1;
+    }
+    #date {
+      font-size: 36px;
+      color: #aaaaaa;
+      margin-top: 20px;
+    }
+    #temp {
+      font-size: 96px;
+      font-weight: 300;
+      margin-top: 40px;
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="time">--:--</div>
+    <div id="date"></div>
+    <div id="temp">--°C</div>
+  </div>
+
+  <script>
+    // Replace with your latitude and longitude
+    var LAT = "28.5800";
+    var LON = "77.3300";
+
+    function updateClock() {
+      var now = new Date();
+      var h = now.getHours();
+      var m = now.getMinutes();
+      var hStr = (h < 10 ? "0" : "") + h;
+      var mStr = (m < 10 ? "0" : "") + m;
+      document.getElementById("time").innerHTML = hStr + ":" + mStr;
+
+      var days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+      var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      document.getElementById("date").innerHTML = days[now.getDay()] + ", " + months[now.getMonth()] + " " + now.getDate();
+    }
+
+    function updateWeather() {
+      var xhr = new XMLHttpRequest();
+      var url = "https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON + "&current_weather=true&temperature_unit=celsius";
+      xhr.open("GET", url, true);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState === 4 && xhr.status === 200) {
+          try {
+            var data = JSON.parse(xhr.responseText);
+            var temp = Math.round(data.current_weather.temperature);
+            document.getElementById("temp").innerHTML = temp + "°C";
+          } catch (e) {}
+        }
+      };
+      xhr.send();
+    }
+
+    updateClock();
+    updateWeather();
+    setInterval(updateClock, 10000);     // Update clock every 10 seconds
+    setInterval(updateWeather, 600000);  // Update weather every 10 minutes
+  </script>
+</body>
+</html>
