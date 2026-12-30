@@ -17,13 +17,19 @@
       height: 100%;
     }
     .container {
-      padding-top: 18%;
+      padding-top: 16%;
     }
     #time {
       font-size: 160px;
       font-weight: 600;
       letter-spacing: -2px;
       line-height: 1;
+    }
+    #ampm {
+      font-size: 48px;
+      font-weight: 400;
+      color: #aaaaaa;
+      margin-left: 10px;
     }
     #date {
       font-size: 36px;
@@ -36,27 +42,37 @@
       margin-top: 40px;
       color: #ffffff;
     }
+    #minmax {
+      font-size: 36px;
+      font-weight: 300;
+      color: #aaaaaa;
+      margin-top: 10px;
+    }
   </style>
 </head>
 <body>
   <div class="container">
-    <div id="time">--:--</div>
+    <div id="time">--:--<span id="ampm"></span></div>
     <div id="date"></div>
     <div id="temp">--°C</div>
+    <div id="minmax">Low: --° / High: --°</div>
   </div>
 
   <script>
     // Replace with your latitude and longitude
-    var LAT = "28.5800";
-    var LON = "77.3300";
+    var LAT = "37.4419";
+    var LON = "-122.1430";
 
     function updateClock() {
       var now = new Date();
       var h = now.getHours();
       var m = now.getMinutes();
-      var hStr = (h < 10 ? "0" : "") + h;
+      var ampm = h >= 12 ? "PM" : "AM";
+      h = h % 12;
+      h = h ? h : 12; // Convert 0 to 12
       var mStr = (m < 10 ? "0" : "") + m;
-      document.getElementById("time").innerHTML = hStr + ":" + mStr;
+
+      document.getElementById("time").innerHTML = h + ":" + mStr + '<span id="ampm">' + ampm + "</span>";
 
       var days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
       var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -65,7 +81,8 @@
 
     function updateWeather() {
       var xhr = new XMLHttpRequest();
-      var url = "https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON + "&current_weather=true&temperature_unit=celsius";
+      var url = "https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON +
+                "&current_weather=true&daily=temperature_2m_max,temperature_2m_min&timezone=auto&temperature_unit=celsius";
       xhr.open("GET", url, true);
       xhr.onreadystatechange = function() {
         if (xhr.readyState === 4 && xhr.status === 200) {
@@ -73,6 +90,12 @@
             var data = JSON.parse(xhr.responseText);
             var temp = Math.round(data.current_weather.temperature);
             document.getElementById("temp").innerHTML = temp + "°C";
+
+            if (data.daily && data.daily.temperature_2m_min && data.daily.temperature_2m_max) {
+              var minTemp = Math.round(data.daily.temperature_2m_min[0]);
+              var maxTemp = Math.round(data.daily.temperature_2m_max[0]);
+              document.getElementById("minmax").innerHTML = "Low: " + minTemp + "° &nbsp;/&nbsp; High: " + maxTemp + "°";
+            }
           } catch (e) {}
         }
       };
