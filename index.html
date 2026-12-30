@@ -17,7 +17,7 @@
       height: 100%;
     }
     .container {
-      padding-top: 16%;
+      padding-top: 10%;
     }
     #time {
       font-size: 160px;
@@ -39,7 +39,7 @@
     #temp {
       font-size: 96px;
       font-weight: 300;
-      margin-top: 40px;
+      margin-top: 34px;
       color: #ffffff;
     }
     #minmax {
@@ -47,6 +47,40 @@
       font-weight: 300;
       color: #aaaaaa;
       margin-top: 10px;
+    }
+    #world-clocks {
+      margin-top: 56px;
+      width: 90%;
+      margin-left: auto;
+      margin-right: auto;
+      border-top: 1px solid #333333;
+      padding-top: 30px;
+    }
+    .clock-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .clock-cell {
+      width: 33.33%;
+      text-align: center;
+      vertical-align: top;
+    }
+    .city-label {
+      font-size: 24px;
+      color: #aaaaaa;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .city-time {
+      font-size: 42px;
+      font-weight: 500;
+      margin-top: 8px;
+      color: #ffffff;
+    }
+    .city-day {
+      font-size: 20px;
+      color: #888888;
+      margin-top: 4px;
     }
   </style>
 </head>
@@ -56,56 +90,145 @@
     <div id="date"></div>
     <div id="temp">--°C</div>
     <div id="minmax">Low: --° / High: --°</div>
+
+    <div id="world-clocks">
+      <table class="clock-table">
+        <tr>
+          <td class="clock-cell">
+            <div class="city-label">Palo Alto</div>
+            <div class="city-time" id="tz-pa">--:--</div>
+            <div class="city-day" id="day-pa"></div>
+          </td>
+          <td class="clock-cell">
+            <div class="city-label">Bonn</div>
+            <div class="city-time" id="tz-bonn">--:--</div>
+            <div class="city-day" id="day-bonn"></div>
+          </td>
+          <td class="clock-cell">
+            <div class="city-label">Melbourne</div>
+            <div class="city-time" id="tz-mel">--:--</div>
+            <div class="city-day" id="day-mel"></div>
+          </td>
+        </tr>
+      </table>
+    </div>
   </div>
 
   <script>
-    // Replace with your latitude and longitude
-    var LAT = "37.4419";
-    var LON = "-122.1430";
+    var LAT = "28.55908770679531";
+    var LON = "77.35201749862111";
 
-    function updateClock() {
-      var now = new Date();
-      var h = now.getHours();
-      var m = now.getMinutes();
+    var DAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    var DAYS_FULL = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    var MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+    function nthSundayUTC(year, month, n, hourUTC) {
+      var firstDay = new Date(Date.UTC(year, month, 1)).getUTCDay();
+      var date = 1 + ((7 - firstDay) % 7) + (n - 1) * 7;
+      return Date.UTC(year, month, date, hourUTC, 0, 0);
+    }
+
+    function lastSundayUTC(year, month, hourUTC) {
+      var lastDate = new Date(Date.UTC(year, month + 1, 0));
+      var day = lastDate.getUTCDate() - lastDate.getUTCDay();
+      return Date.UTC(year, month, day, hourUTC, 0, 0);
+    }
+
+    function getPaloAltoOffset(utcMs, year) {
+      var start = nthSundayUTC(year, 2, 2, 10);
+      var end = nthSundayUTC(year, 10, 1, 9);
+      return (utcMs >= start && utcMs < end) ? -7 : -8;
+    }
+
+    function getBonnOffset(utcMs, year) {
+      var start = lastSundayUTC(year, 2, 1);
+      var end = lastSundayUTC(year, 9, 1);
+      return (utcMs >= start && utcMs < end) ? 2 : 1;
+    }
+
+    function getMelbourneOffset(utcMs, year) {
+      var end = nthSundayUTC(year, 3, 1, 0) - (8 * 3600000);
+      var start = nthSundayUTC(year, 9, 1, 0) - (8 * 3600000);
+      return (utcMs < end || utcMs >= start) ? 11 : 10;
+    }
+
+    function formatWorldClock(utcMs, offsetHours) {
+      var local = new Date(utcMs + offsetHours * 3600000);
+      var h = local.getUTCHours();
+      var m = local.getUTCMinutes();
       var ampm = h >= 12 ? "PM" : "AM";
       h = h % 12;
-      h = h ? h : 12; // Convert 0 to 12
+      h = h ? h : 12;
       var mStr = (m < 10 ? "0" : "") + m;
+      return {
+        time: h + ":" + mStr + " " + ampm,
+        day: DAYS_SHORT[local.getUTCDay()] + ", " + MONTHS_SHORT[local.getUTCMonth()] + " " + local.getUTCDate()
+      };
+    }
 
-      document.getElementById("time").innerHTML = h + ":" + mStr + '<span id="ampm">' + ampm + "</span>";
+    function updateClock() {
+      try {
+        var now = new Date();
+        var h = now.getHours();
+        var m = now.getMinutes();
+        var ampm = h >= 12 ? "PM" : "AM";
+        h = h % 12;
+        h = h ? h : 12;
+        var mStr = (m < 10 ? "0" : "") + m;
 
-      var days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-      var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-      document.getElementById("date").innerHTML = days[now.getDay()] + ", " + months[now.getMonth()] + " " + now.getDate();
+        document.getElementById("time").innerHTML = h + ":" + mStr + '<span id="ampm">' + ampm + "</span>";
+        document.getElementById("date").innerHTML = DAYS_FULL[now.getDay()] + ", " + MONTHS_SHORT[now.getMonth()] + " " + now.getDate();
+
+        var utcMs = now.getTime();
+        var year = now.getUTCFullYear();
+
+        var pa = formatWorldClock(utcMs, getPaloAltoOffset(utcMs, year));
+        document.getElementById("tz-pa").innerHTML = pa.time;
+        document.getElementById("day-pa").innerHTML = pa.day;
+
+        var bonn = formatWorldClock(utcMs, getBonnOffset(utcMs, year));
+        document.getElementById("tz-bonn").innerHTML = bonn.time;
+        document.getElementById("day-bonn").innerHTML = bonn.day;
+
+        var mel = formatWorldClock(utcMs, getMelbourneOffset(utcMs, year));
+        document.getElementById("tz-mel").innerHTML = mel.time;
+        document.getElementById("day-mel").innerHTML = mel.day;
+      } catch (e) {
+        document.getElementById("date").innerHTML = "Err: " + e.message;
+      }
     }
 
     function updateWeather() {
-      var xhr = new XMLHttpRequest();
-      var url = "https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON +
-                "&current_weather=true&daily=temperature_2m_max,temperature_2m_min&timezone=auto&temperature_unit=celsius";
-      xhr.open("GET", url, true);
-      xhr.onreadystatechange = function() {
-        if (xhr.readyState === 4 && xhr.status === 200) {
-          try {
-            var data = JSON.parse(xhr.responseText);
-            var temp = Math.round(data.current_weather.temperature);
-            document.getElementById("temp").innerHTML = temp + "°C";
+      try {
+        var xhr = new XMLHttpRequest();
+        var url = "https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON +
+                  "&current_weather=true&daily=temperature_2m_max,temperature_2m_min&timezone=auto&temperature_unit=celsius";
+        xhr.open("GET", url, true);
+        xhr.onreadystatechange = function() {
+          if (xhr.readyState === 4 && xhr.status === 200) {
+            try {
+              var data = JSON.parse(xhr.responseText);
+              var temp = Math.round(data.current_weather.temperature);
+              document.getElementById("temp").innerHTML = temp + "°C";
 
-            if (data.daily && data.daily.temperature_2m_min && data.daily.temperature_2m_max) {
-              var minTemp = Math.round(data.daily.temperature_2m_min[0]);
-              var maxTemp = Math.round(data.daily.temperature_2m_max[0]);
-              document.getElementById("minmax").innerHTML = "Low: " + minTemp + "° &nbsp;/&nbsp; High: " + maxTemp + "°";
-            }
-          } catch (e) {}
-        }
-      };
-      xhr.send();
+              if (data.daily && data.daily.temperature_2m_min && data.daily.temperature_2m_max) {
+                var minTemp = Math.round(data.daily.temperature_2m_min[0]);
+                var maxTemp = Math.round(data.daily.temperature_2m_max[0]);
+                document.getElementById("minmax").innerHTML = "Low: " + minTemp + "° &nbsp;/&nbsp; High: " + maxTemp + "°";
+              }
+            } catch (e) {}
+          }
+        };
+        xhr.send();
+      } catch (e) {}
     }
 
-    updateClock();
-    updateWeather();
-    setInterval(updateClock, 10000);     // Update clock every 10 seconds
-    setInterval(updateWeather, 600000);  // Update weather every 10 minutes
+    window.onload = function() {
+      updateClock();
+      updateWeather();
+      setInterval(updateClock, 10000);
+      setInterval(updateWeather, 600000);
+    };
   </script>
 </body>
 </html>
